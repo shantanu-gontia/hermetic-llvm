@@ -12,24 +12,16 @@ package(default_visibility = ["//visibility:public"])
 
 # The archive extracts to mold-<version>-x86_64-linux/ directory
 # We strip the prefix to get direct access to bin/
-_strip_prefix = "mold-2.4.1-x86_64-linux"
-
-exports_files(
-    [
-        "bin/mold",
-        "bin/mold-linker",
-    ],
-    visibility = ["//visibility:public"],
-)
 
 # Provide bin directory for -fuse-ld path
+# Use glob to find the mold binary (evaluated at analysis time)
 filegroup(
     name = "bin",
-    srcs = ["bin/mold"],
+    srcs = glob(["bin/mold"]),
 )
 
 # Provide the mold binary directly as a filegroup for easy reference
 filegroup(
     name = "mold_binary",
-    srcs = ["bin/mold"],
+    srcs = glob(["bin/mold"]),
 )
