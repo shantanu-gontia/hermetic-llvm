@@ -23,6 +23,12 @@ SANITIZERS = [
     "profile",
 ]
 
+# Available linkers for the toolchain
+LINKERS = [
+    "lld",  # Default LLVM linker
+    "mold",  # Fast linker for x86_64 Linux (when host and target are x86_64-linux)
+]
+
 def _is_exec_configuration(ctx):
     # TODO(cerisier): Is there a better way to detect cfg=exec?
     return ctx.genfiles_dir.path.find("-exec") != -1
@@ -154,3 +160,27 @@ def config_settings():
             build_setting_default = False,
         )
         _declare_sanitizer_config_setting(sanitizer)
+
+    # Linker selection flag
+    # Allows users to choose between lld (default) and mold (faster for x86_64 Linux)
+    string_flag(
+        name = "linker",
+        values = LINKERS,
+        build_setting_default = "lld",
+    )
+
+    native.config_setting(
+        name = "linker_lld",
+        flag_values = {
+            ":linker": "lld",
+        },
+        visibility = ["//visibility:public"],
+    )
+
+    native.config_setting(
+        name = "linker_mold",
+        flag_values = {
+            ":linker": "mold",
+        },
+        visibility = ["//visibility:public"],
+    )

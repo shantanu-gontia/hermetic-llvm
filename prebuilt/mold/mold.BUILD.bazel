@@ -1,0 +1,51 @@
+"""BUILD file for hermetic mold linker prebuilts.
+
+The mold release archive extracts to a directory structure like:
+mold-<version>-x86_64-linux/
+├── bin/
+│   ├── mold
+│   └── mold-linker
+└── ...
+"""
+
+load("@rules_cc//cc/toolchains:tool.bzl", "cc_tool")
+load("@rules_cc//cc/toolchains:tool_map.bzl", "cc_tool_map")
+
+package(default_visibility = ["//visibility:public"])
+
+# The archive extracts to mold-<version>-x86_64-linux/ directory
+# We strip the prefix to get direct access to bin/
+_strip_prefix = "mold-2.4.1-x86_64-linux"
+
+exports_files(
+    [
+        "bin/mold",
+        "bin/mold-linker",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+# Provide bin directory for -fuse-ld path
+filegroup(
+    name = "bin",
+    srcs = ["bin/mold"],
+)
+
+# Mold cc_tool - uses clang++ as src like LLD does, with mold as data
+# The src is clang++ which will invoke mold via -fuse-ld=mold
+cc_tool(
+    name = "mold",
+    src = "@llvm//toolchain:clangxx",
+    data = [
+        ":bin/mold",
+        ":bin/mold-linker",
+    ],
+)
+
+# Tool map for mold linker
+cc_tool_map(
+    name = "mold_tools",
+    tools = {
+        "@rules_cc//cc/toolchains/actions:link_actions": ":mold",
+    },
+)

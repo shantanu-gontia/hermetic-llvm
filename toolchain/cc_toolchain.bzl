@@ -39,6 +39,8 @@ def cc_toolchain(name, tool_map, module_map = None, extra_args = []):
             "@platforms//os:linux": [
                 "@llvm//toolchain/features:static_link_cpp_runtimes",
                 "@llvm//toolchain/features/runtime_library_search_directories:feature",
+                # Mold linker feature - only effective when --@llvm//config:linker=mold
+                "@llvm//toolchain/features:mold_linker",
             ],
             "@platforms//os:macos": [],
             "@platforms//os:windows": [

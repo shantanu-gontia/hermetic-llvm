@@ -383,6 +383,29 @@ cc_feature(
     visibility = ["//visibility:public"],
 )
 
+# Mold linker feature - adds -fuse-ld=mold when mold is selected
+# This is only effective when --@llvm//config:linker=mold is set
+cc_args(
+    name = "mold_linker_flags",
+    actions = [
+        "@rules_cc//cc/toolchains/actions:link_actions",
+    ],
+    args = select({
+        "@llvm//config:linker_mold": [
+            "-fuse-ld=mold",
+            # Use all available CPU threads for linking
+            "-Wl,--thread-count,0",
+        ],
+        "//conditions:default": [],
+    }),
+)
+
+cc_feature(
+    name = "mold_linker",
+    args = [":mold_linker_flags"],
+    feature_name = "mold_linker",
+)
+
 ###
 
 cc_feature_set(

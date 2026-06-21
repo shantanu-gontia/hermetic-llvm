@@ -71,3 +71,13 @@ def declare_config_settings_libc_aware():
         ],
         visibility = ["//visibility:public"],
     )
+
+    # Config setting for x86_64 Linux - mold is only available on this platform
+    native.config_setting(
+        name = "linux_x86_64_mold_compatible",
+        constraint_values = [
+            "@platforms//cpu:x86_64",
+            "@platforms//os:linux",
+        ],
+        visibility = ["//visibility:public"],
+    )

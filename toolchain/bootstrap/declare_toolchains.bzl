@@ -263,6 +263,92 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
         ],
     )
 
+    # Mold linker cc_tool - only available for x86_64 Linux exec and target
+    # Uses clang++ as src with mold binary as data, selected via -fuse-ld=mold
+    cc_tool(
+        name = prefix + "/mold",
+        src = prefix + "/bin/clang++",
+        data = select({
+            "@llvm//config:linker_mold": [
+                "@mold-2.4.1//:bin/mold",
+            ],
+            "//conditions:default": [],
+        }),
+    )
+
+    # Mold-aware tool maps that conditionally use mold when --@llvm//config:linker=mold
+    cc_tool_map(
+        name = prefix + "/default_tools_with_mold",
+        tools = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
+        } | select({
+            "@llvm//config:linker_mold": {
+                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
+            },
+            "//conditions:default": {
+                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
+            },
+        }),
+    )
+
+    cc_tool_map(
+        name = prefix + "/tools_with_libtool_with_mold",
+        tools = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-libtool-darwin",
+        } | select({
+            "@llvm//config:linker_mold": {
+                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
+            },
+            "//conditions:default": {
+                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
+            },
+        }),
+    )
+
+    cc_tool_map(
+        name = prefix + "/staged_default_tools_with_mold",
+        tools = BASE_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
+        } | select({
+            "@llvm//config:linker_mold": {
+                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
+            },
+            "//conditions:default": {
+                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
+            },
+        }),
+    )
+
+    cc_tool_map(
+        name = prefix + "/staged_tools_with_libtool_with_mold",
+        tools = BASE_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-libtool-darwin",
+        } | select({
+            "@llvm//config:linker_mold": {
+                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
+            },
+            "//conditions:default": {
+                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
+            },
+        }),
+    )
+
+    native.alias(
+        name = prefix + "/default_tools_for_runtime_with_mold",
+        actual = select({
+            "@llvm//toolchain:runtimes_all": prefix + "/default_tools_with_mold",
+            "//conditions:default": prefix + "/staged_default_tools_with_mold",
+        }),
+    )
+
+    native.alias(
+        name = prefix + "/tools_with_libtool_for_runtime_with_mold",
+        actual = select({
+            "@llvm//toolchain:runtimes_all": prefix + "/tools_with_libtool_with_mold",
+            "//conditions:default": prefix + "/staged_tools_with_libtool_with_mold",
+        }),
+    )
+
     bootstrap_binary(
         name = prefix + "/bin/link-wrapper",
         actual = "@llvm//tools/internal:link-wrapper",
@@ -373,17 +459,22 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
         ]:
             cc_toolchain_name = "%s_%s_%s_cc_toolchain" % (stage_name, exec_os, exec_cpu)
 
+            # Select the appropriate tool_map based on platform and linker settings
+            # The mold-aware tool maps use select() internally to choose between mold and lld
+            tool_map_select = select({
+                "@llvm//toolchain:macos_complete_with_libtool": ":%s/tools_with_dsym_and_libtool" % tool_prefix,
+                "@llvm//toolchain:macos_complete": ":%s/tools_with_dsym" % tool_prefix,
+                "@rules_cc//cc/toolchains/args/archiver_flags:use_libtool_on_apple_setting": ":%s/tools_with_libtool_for_runtime" % tool_prefix,
+                "@llvm//config:linker_mold": ":%s/default_tools_for_runtime_with_mold" % tool_prefix,
+                "//conditions:default": ":%s/default_tools_for_runtime" % tool_prefix,
+            })
+
             # Even though `tool_map` has an exec transition, Bazel doesn't properly handle
             # binding a single `cc_toolchain` to multiple toolchains with different `exec_compatible_with`.
             # See https://github.com/bazelbuild/rules_cc/issues/299#issuecomment-2660340534
             cc_toolchain(
                 name = cc_toolchain_name,
-                tool_map = select({
-                    "@llvm//toolchain:macos_complete_with_libtool": ":%s/tools_with_dsym_and_libtool" % tool_prefix,
-                    "@llvm//toolchain:macos_complete": ":%s/tools_with_dsym" % tool_prefix,
-                    "@rules_cc//cc/toolchains/args/archiver_flags:use_libtool_on_apple_setting": ":%s/tools_with_libtool_for_runtime" % tool_prefix,
-                    "//conditions:default": ":%s/default_tools_for_runtime" % tool_prefix,
-                }),
+                tool_map = tool_map_select,
             )
 
             for (target_os, target_cpu) in targets:

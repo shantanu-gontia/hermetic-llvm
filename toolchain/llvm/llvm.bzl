@@ -211,6 +211,86 @@ def declare_llvm_targets(*, suffix = ""):
         ],
     )
 
+    # Mold linker cc_tool - uses clang++ as src with mold binary as data
+    # Mold is a faster, drop-in replacement linker for LLD on x86_64 Linux
+    cc_tool(
+        name = "mold",
+        src = "bin/clang++" + suffix,
+        data = select({
+            "@llvm//config:linker_mold": [
+                "@mold-2.4.1//:bin/mold",
+            ],
+            "//conditions:default": [],
+        }),
+        visibility = ["//visibility:public"],
+    )
+
+    # Tool map that supports both lld and mold linkers
+    # Uses mold when --@llvm//config:linker=mold is set, otherwise uses lld
+    cc_tool_map(
+        name = "default_tools_with_mold",
+        tools = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": ":llvm-ar",
+        } | select({
+            "@llvm//config:linker_mold": {
+                "@rules_cc//cc/toolchains/actions:link_actions": ":mold",
+            },
+            "//conditions:default": {
+                "@rules_cc//cc/toolchains/actions:link_actions": ":lld",
+            },
+        }),
+        visibility = ["//visibility:public"],
+    )
+
+    cc_tool_map(
+        name = "staged_tools_with_mold",
+        tools = BASE_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": ":llvm-ar",
+        } | select({
+            "@llvm//config:linker_mold": {
+                "@rules_cc//cc/toolchains/actions:link_actions": ":mold",
+            },
+            "//conditions:default": {
+                "@rules_cc//cc/toolchains/actions:link_actions": ":lld",
+            },
+        }),
+        visibility = ["//visibility:public"],
+    )
+
+    # Aliases for mold-aware tool maps
+    native.alias(
+        name = "default_tools_for_runtime_with_mold",
+        actual = select({
+            "@llvm//toolchain:runtimes_all": ":default_tools_with_mold",
+            "//conditions:default": ":staged_tools_with_mold",
+        }),
+        visibility = ["//visibility:public"],
+    )
+
+    cc_tool_map(
+        name = "tools_with_libtool_with_mold",
+        tools = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
+            "@rules_cc//cc/toolchains/actions:ar_actions": ":llvm-libtool-darwin",
+        } | select({
+            "@llvm//config:linker_mold": {
+                "@rules_cc//cc/toolchains/actions:link_actions": ":mold",
+            },
+            "//conditions:default": {
+                "@rules_cc//cc/toolchains/actions:link_actions": ":lld",
+            },
+        }),
+        visibility = ["//visibility:public"],
+    )
+
+    native.alias(
+        name = "tools_with_libtool_for_runtime_with_mold",
+        actual = select({
+            "@llvm//toolchain:runtimes_all": ":tools_with_libtool_with_mold",
+            "//conditions:default": ":staged_tools_with_libtool",
+        }),
+        visibility = ["//visibility:public"],
+    )
+
     cc_tool(
         name = "link-wrapper",
         src = "@llvm//tools/internal:link-wrapper",

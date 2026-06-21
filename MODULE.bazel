@@ -49,6 +49,12 @@ use_repo(
     "llvm-toolchain-minimal-22.1.7-windows-arm64",
 )
 
+# Mold linker - a fast, drop-in replacement linker for LLD on x86_64 Linux
+# Only available when both host and target are x86_64 Linux
+mold = use_extension("//extensions:mold.bzl", "mold")
+mold.release(version = "2.4.1")
+use_repo(mold, "mold-2.4.1")
+
 TOOLCHAIN_EXTRAS_SHA256 = {
     "darwin-amd64": "7f982146b033650295a568e2db2795753d6610919c4d0e90bc4baf53dfb88d04",
     "darwin-arm64": "4244309df7e1cb3c602597dc30b2cf25064960b877e8087dfaaa2c3f57580588",
