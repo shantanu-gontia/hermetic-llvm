@@ -34,9 +34,9 @@ def _mold_impl(module_ctx):
     for repo_name, spec in repos.items():
         http_archive(
             name = repo_name,
-            build_file = "//prebuilt/mold:mold.BUILD.bazel",
+            build_file = "//prebuilt/mold:BUILD.bazel",
             sha256 = spec.sha256,
-            urls = [spec.urls],
+            urls = spec.urls,
             strip_prefix = spec.strip_prefix,
         )
 

@@ -8,9 +8,6 @@ mold-<version>-x86_64-linux/
 └── ...
 """
 
-load("@rules_cc//cc/toolchains:tool.bzl", "cc_tool")
-load("@rules_cc//cc/toolchains:tool_map.bzl", "cc_tool_map")
-
 package(default_visibility = ["//visibility:public"])
 
 # The archive extracts to mold-<version>-x86_64-linux/ directory
@@ -31,21 +28,8 @@ filegroup(
     srcs = ["bin/mold"],
 )
 
-# Mold cc_tool - uses clang++ as src like LLD does, with mold as data
-# The src is clang++ which will invoke mold via -fuse-ld=mold
-cc_tool(
-    name = "mold",
-    src = "@llvm//toolchain:clangxx",
-    data = [
-        ":bin/mold",
-        ":bin/mold-linker",
-    ],
-)
-
-# Tool map for mold linker
-cc_tool_map(
-    name = "mold_tools",
-    tools = {
-        "@rules_cc//cc/toolchains/actions:link_actions": ":mold",
-    },
+# Provide the mold binary directly as a filegroup for easy reference
+filegroup(
+    name = "mold_binary",
+    srcs = ["bin/mold"],
 )

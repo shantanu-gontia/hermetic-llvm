@@ -269,70 +269,87 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
         name = prefix + "/mold",
         src = prefix + "/bin/clang++",
         data = select({
-            "@llvm//config:linker_mold": [
-                "@mold-2.4.1//:bin/mold",
-            ],
+            "@llvm//config:linker_mold": ["@mold-2.4.1//:bin/mold"],
             "//conditions:default": [],
         }),
     )
 
     # Mold-aware tool maps that conditionally use mold when --@llvm//config:linker=mold
+    # Build the tools dict with conditional linker selection
+    _base_tools_with_ar = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
+        "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
+    }
+
+    # Create separate cc_tool_map for lld and mold, then use alias to select
+    cc_tool_map(
+        name = prefix + "/default_tools_with_lld",
+        tools = dict(_base_tools_with_ar, **{
+            "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
+        }),
+    )
     cc_tool_map(
         name = prefix + "/default_tools_with_mold",
-        tools = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
-            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
-        } | select({
-            "@llvm//config:linker_mold": {
-                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
-            },
-            "//conditions:default": {
-                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
-            },
+        tools = dict(_base_tools_with_ar, **{
+            "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
         }),
     )
 
+    _base_tools_with_libtool = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
+        "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-libtool-darwin",
+    }
+    cc_tool_map(
+        name = prefix + "/tools_with_libtool_with_lld",
+        tools = dict(_base_tools_with_libtool, **{
+            "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
+        }),
+    )
     cc_tool_map(
         name = prefix + "/tools_with_libtool_with_mold",
-        tools = BASE_TOOLS | COMPLETE_ONLY_TOOLS | {
-            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-libtool-darwin",
-        } | select({
-            "@llvm//config:linker_mold": {
-                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
-            },
-            "//conditions:default": {
-                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
-            },
+        tools = dict(_base_tools_with_libtool, **{
+            "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
         }),
     )
 
+    _staged_tools_with_ar = BASE_TOOLS | {
+        "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
+    }
+    cc_tool_map(
+        name = prefix + "/staged_default_tools_with_lld",
+        tools = dict(_staged_tools_with_ar, **{
+            "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
+        }),
+    )
     cc_tool_map(
         name = prefix + "/staged_default_tools_with_mold",
-        tools = BASE_TOOLS | {
-            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-ar",
-        } | select({
-            "@llvm//config:linker_mold": {
-                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
-            },
-            "//conditions:default": {
-                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
-            },
+        tools = dict(_staged_tools_with_ar, **{
+            "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
         }),
     )
 
+    _staged_tools_with_libtool = BASE_TOOLS | {
+        "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-libtool-darwin",
+    }
+    cc_tool_map(
+        name = prefix + "/staged_tools_with_libtool_with_lld",
+        tools = dict(_staged_tools_with_libtool, **{
+            "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
+        }),
+    )
     cc_tool_map(
         name = prefix + "/staged_tools_with_libtool_with_mold",
-        tools = BASE_TOOLS | {
-            "@rules_cc//cc/toolchains/actions:ar_actions": prefix + "/llvm-libtool-darwin",
-        } | select({
-            "@llvm//config:linker_mold": {
-                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
-            },
-            "//conditions:default": {
-                "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/lld",
-            },
+        tools = dict(_staged_tools_with_libtool, **{
+            "@rules_cc//cc/toolchains/actions:link_actions": prefix + "/mold",
         }),
     )
 
+    # Aliases that select between lld and mold based on the linker flag
+    native.alias(
+        name = prefix + "/default_tools_for_runtime_with_lld",
+        actual = select({
+            "@llvm//toolchain:runtimes_all": prefix + "/default_tools_with_lld",
+            "//conditions:default": prefix + "/staged_default_tools_with_lld",
+        }),
+    )
     native.alias(
         name = prefix + "/default_tools_for_runtime_with_mold",
         actual = select({
@@ -340,12 +357,34 @@ def declare_tool_map(exec_os, exec_cpu, prefix = None, fdo_profile = None, fdo_i
             "//conditions:default": prefix + "/staged_default_tools_with_mold",
         }),
     )
-
+    native.alias(
+        name = prefix + "/tools_with_libtool_for_runtime_with_lld",
+        actual = select({
+            "@llvm//toolchain:runtimes_all": prefix + "/tools_with_libtool_with_lld",
+            "//conditions:default": prefix + "/staged_tools_with_libtool_with_lld",
+        }),
+    )
     native.alias(
         name = prefix + "/tools_with_libtool_for_runtime_with_mold",
         actual = select({
             "@llvm//toolchain:runtimes_all": prefix + "/tools_with_libtool_with_mold",
             "//conditions:default": prefix + "/staged_tools_with_libtool_with_mold",
+        }),
+    )
+
+    # Combined alias that selects both the tool map variant and the linker
+    native.alias(
+        name = prefix + "/default_tools_for_runtime_with_linker",
+        actual = select({
+            "@llvm//config:linker_mold": prefix + "/default_tools_for_runtime_with_mold",
+            "//conditions:default": prefix + "/default_tools_for_runtime_with_lld",
+        }),
+    )
+    native.alias(
+        name = prefix + "/tools_with_libtool_for_runtime_with_linker",
+        actual = select({
+            "@llvm//config:linker_mold": prefix + "/tools_with_libtool_for_runtime_with_mold",
+            "//conditions:default": prefix + "/tools_with_libtool_for_runtime_with_lld",
         }),
     )
 
@@ -460,12 +499,12 @@ def declare_toolchains(*, execs = None, targets = SUPPORTED_TARGETS):
             cc_toolchain_name = "%s_%s_%s_cc_toolchain" % (stage_name, exec_os, exec_cpu)
 
             # Select the appropriate tool_map based on platform and linker settings
-            # The mold-aware tool maps use select() internally to choose between mold and lld
+            # Use mold-aware tool maps when --@llvm//config:linker=mold is set
             tool_map_select = select({
                 "@llvm//toolchain:macos_complete_with_libtool": ":%s/tools_with_dsym_and_libtool" % tool_prefix,
                 "@llvm//toolchain:macos_complete": ":%s/tools_with_dsym" % tool_prefix,
                 "@rules_cc//cc/toolchains/args/archiver_flags:use_libtool_on_apple_setting": ":%s/tools_with_libtool_for_runtime" % tool_prefix,
-                "@llvm//config:linker_mold": ":%s/default_tools_for_runtime_with_mold" % tool_prefix,
+                "@llvm//config:linker_mold": ":%s/default_tools_for_runtime_with_linker" % tool_prefix,
                 "//conditions:default": ":%s/default_tools_for_runtime" % tool_prefix,
             })
 
