@@ -58,3 +58,10 @@ bzl_library(
     visibility = ["//visibility:public"],
     deps = ["//platforms:common"],
 )
+
+bzl_library(
+    name = "mold",
+    srcs = ["mold.bzl"],
+    visibility = ["//visibility:public"],
+    deps = ["@bazel_tools//tools/build_defs/repo:http.bzl"],
+)
